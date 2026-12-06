@@ -1,0 +1,44 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "finetune-explainer"
+version = "0.1.0"
+description = "Explain a fine-tune by looking only at its parameters: where, how much and how the weights changed, plus WeightWatcher layer quality."
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+authors = [{ name = "Aysegul Bumin" }]
+keywords = ["llm", "fine-tuning", "explainability", "interpretability", "weightwatcher", "lora", "transformers"]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "License :: OSI Approved :: MIT License",
+  "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+dependencies = [
+  "torch",
+  "safetensors",
+  "transformers",
+  "huggingface_hub",
+  "tokenizers",
+  "weightwatcher",
+  "matplotlib",
+  "pandas",
+  "numpy",
+]
+
+[project.optional-dependencies]
+lora = ["peft"]
+test = ["pytest", "peft"]
+
+[project.scripts]
+ft-compare = "finetune_explainer.compare:main"
+ft-inspect = "finetune_explainer.inspect_weights:main"
+ft-alpha = "finetune_explainer.alpha:main"
+
+[project.urls]
+Homepage = "https://github.com/aysegulbumin/finetune-weight-explainer"
+
+[tool.setuptools.packages.find]
+where = ["src"]

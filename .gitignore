@@ -7,3 +7,7 @@ base/
 finetuned/
 lora_adapter/
 .DS_Store
+*.egg-info/
+build/
+dist/
+.pytest_cache/

@@ -1,12 +1,16 @@
 """
-compare_models.py: explain a fine-tune in terms of its parameters.
+ft-compare: explain a fine-tune in terms of its parameters.
 
 Compares an original (base) model with a fine-tuned version of it, tensor by tensor,
 and writes an HTML report with charts and plain-language explanations.
 
 Usage
 -----
-  python compare_models.py --base ~/qwen3-0.6b --finetuned <folder OR huggingface/repo-id>
+  ft-compare --base ~/qwen3-0.6b --finetuned <folder OR huggingface/repo-id>
+
+  # or from Python
+  from finetune_explainer import compare_models
+  report_path = compare_models('~/qwen3-0.6b', 'Qwen/Qwen3Guard-Gen-0.6B')
 
   # optional
   --out    FOLDER     where to write the report (default: <base>/comparison_<name>)
@@ -209,19 +213,24 @@ def by_depth(df, value, title, ylabel, ref=None):
 
 
 # ----------------------------------------------------------------------------- main
-def main():
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--base", required=True)
-    ap.add_argument("--finetuned", required=True)
-    ap.add_argument("--out")
-    ap.add_argument("--no-ww", action="store_true")
-    ap.add_argument("--topk", type=int, default=16)
-    a = ap.parse_args()
+def main(argv=None):
+    ap = argparse.ArgumentParser(prog="ft-compare", description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--base", required=True, help="original model folder")
+    ap.add_argument("--finetuned", required=True, help="fine-tuned folder, LoRA adapter folder, or HF repo id")
+    ap.add_argument("--out", help="report folder (default: <base>/comparison_<name>)")
+    ap.add_argument("--no-ww", action="store_true", help="skip WeightWatcher (faster)")
+    ap.add_argument("--topk", type=int, default=16, help="size of the 'important directions' subspace")
+    a = ap.parse_args(argv)
+    compare_models(a.base, a.finetuned, out=a.out, weightwatcher=not a.no_ww, topk=a.topk)
 
-    base_dir = Path(os.path.expanduser(a.base)).resolve()
-    ft_dir = resolve_model_dir(a.finetuned, base_dir)
+
+def compare_models(base, finetuned, out=None, weightwatcher=True, topk=16):
+    """Compare a base and a fine-tuned model. Returns the path to report.html."""
+    base_dir = Path(os.path.expanduser(str(base))).resolve()
+    ft_dir = resolve_model_dir(str(finetuned), base_dir)
     ft_name = ft_dir.name
-    out = Path(os.path.expanduser(a.out)) if a.out else base_dir / f"comparison_{ft_name}"
+    out = Path(os.path.expanduser(str(out))) if out else base_dir / f"comparison_{ft_name}"
     out.mkdir(parents=True, exist_ok=True)
     ft_dir, was_lora = maybe_merge_lora(ft_dir, base_dir, out)
 
@@ -252,7 +261,7 @@ def main():
             else:
                 log(f"skip {n}: shape {tuple(W.shape)} vs {tuple(Wf.shape)}")
                 continue
-        m = matrix_metrics(W, Wf, a.topk)
+        m = matrix_metrics(W, Wf, topk)
         rows.append(dict(name=n, layer=layer, block=block, module=module, shape=str(tuple(W.shape)),
                          params=W.numel(), **m))
         if module == "embed_tokens" and emb_info is None:
@@ -270,7 +279,7 @@ def main():
 
     # ---------------- WeightWatcher
     ww_df = None
-    if not a.no_ww:
+    if weightwatcher:
         try:
             base_cache = base_dir / "ww_details.csv"
             wb = run_weightwatcher(base_dir, base_cache if base_cache.exists() else out / "ww_base.csv")
@@ -300,11 +309,11 @@ def main():
             if absd[i] <= 0:
                 break
             tok_rows.append((int(i), dec(i), float(absd[i]), float(rel[i])))
-        tok_changed = float((absd > 1e-6).mean())
     # ---------------- findings + report
     build_report(out, df, mats, ww_df, tok_rows, emb_info, n_layers, base_dir, ft_dir, was_lora,
-                 only_b, only_f, a.topk)
+                 only_b, only_f, topk)
     log(f"Done. Open the report:\n    open '{out / 'report.html'}'")
+    return out / "report.html"
 
 
 # ----------------------------------------------------------------------------- report
@@ -351,7 +360,8 @@ def findings(df, mats, ww_df, tok_rows, emb_info, n_layers, was_lora):
                  + ("That is very <b>low-rank</b>: a narrow, targeted edit like LoRA. The fine-tune added a few specific behaviours rather than rewriting general ability. "
                     if e8 > 0.8 else "That is <b>high-rank</b>: a broad, diffuse change spread over many directions, typical of full fine-tuning on varied data. "
                     if e8 < 0.3 else "That is in between: a few dominant directions plus a broad tail of smaller adjustments. "))
-        lowr = ch[(ch.energy_top8 > 0.8) & (ch.rel_change > 2 * ch.rel_change.median())]
+        # hotspot = low-rank edit carrying an above-average share of the total change
+        lowr = ch[(ch.energy_top8 > 0.8) & (w >= min(1.0, 1.5 / len(ch)) - 1e-9)].sort_values("norm_delta", ascending=False)
         if len(lowr):
             F.append(f"<b>Targeted hotspots:</b> {len(lowr)} matrices got a large, low-rank edit (≥80% of their change in ≤8 directions): "
                      + ", ".join(f"<code>L{int(r.layer)}.{r.module}</code> (rank≈{r.eff_rank:.0f})" for _, r in lowr.head(10).iterrows())

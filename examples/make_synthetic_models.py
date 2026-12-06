@@ -1,7 +1,7 @@
 """Build a tiny Qwen3-shaped base model and a 'fine-tuned' copy with KNOWN edits:
   rank-2 edits in mlp.up_proj of layers 3-5, small noise in other MLPs, frozen attention, 5 token rows nudged.
-Usage: python tests/make_synthetic_models.py [~/qwen3-0.6b]   then
-       python compare_models.py --base base --finetuned finetuned
+Usage: python examples/make_synthetic_models.py [~/qwen3-0.6b]   then
+       ft-compare --base base --finetuned finetuned
 """
 import torch, shutil, sys, os
 from transformers import Qwen3Config, AutoModelForCausalLM

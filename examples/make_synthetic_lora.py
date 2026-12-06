@@ -1,5 +1,5 @@
 """Build a rank-4 LoRA adapter (q_proj, v_proj) on the synthetic base. Needs: pip install peft
-Usage: python tests/make_synthetic_lora.py && python compare_models.py --base base --finetuned lora_adapter
+Usage: python examples/make_synthetic_lora.py && ft-compare --base base --finetuned lora_adapter
 """
 import torch
 from transformers import AutoModelForCausalLM

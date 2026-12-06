@@ -13,18 +13,37 @@ Give it an original (base) model and a fine-tuned version, and it produces an HT
 ![example report](docs/example_report.png)
 *Example report on a synthetic model with planted edits (rank-2 changes in `up_proj` of layers 3–5, plus 5 nudged tokens). The tool recovers all of them.*
 
+## Install
+
+```bash
+pip install git+https://github.com/aysegulbumin/finetune-weight-explainer
+# with LoRA support:
+pip install "finetune-explainer[lora] @ git+https://github.com/aysegulbumin/finetune-weight-explainer"
+```
+
+This installs three commands: `ft-compare`, `ft-inspect` and `ft-alpha`.
+
 ## Quick start
 
 ```bash
-pip install -r requirements.txt
+# 1. get a base model
+hf download Qwen/Qwen3-0.6B --local-dir ~/qwen3-0.6b
 
-# base model folder + fine-tuned folder (full fine-tune or LoRA adapter) or a Hugging Face repo id
-python compare_models.py --base ~/qwen3-0.6b --finetuned <folder-or-org/repo>
+# 2. compare it with any fine-tune (folder, LoRA adapter folder, or Hugging Face repo id)
+ft-compare --base ~/qwen3-0.6b --finetuned Qwen/Qwen3Guard-Gen-0.6B
 
-open ~/qwen3-0.6b/comparison_<name>/report.html
+# 3. read the explained report
+open ~/qwen3-0.6b/comparison_Qwen__Qwen3Guard-Gen-0.6B/report.html
 ```
 
 Options: `--out FOLDER`, `--no-ww` (skip WeightWatcher, much faster), `--topk 16` (size of the "important directions" subspace).
+
+From Python:
+
+```python
+from finetune_explainer import compare_models
+report = compare_models("~/qwen3-0.6b", "phh/Qwen3-0.6B-TLDR-Lora", weightwatcher=False)
+```
 
 Supported inputs:
 - full fine-tunes saved as `*.safetensors` (sharded is fine)
@@ -34,14 +53,22 @@ Supported inputs:
 
 The original weights are never modified. Tensors are read one at a time, so memory use stays low.
 
-## Other scripts
+## Other commands
 
-| script | what it does |
+| command | what it does |
 |---|---|
-| `inspect_weights.py <model_dir>` | lists every tensor with its shape, mean and std, prints a slice of real values, plots one layer's histogram |
-| `weightwatcher_analysis.py <model_dir>` | WeightWatcher alpha for every layer of one model → `ww_alpha.png`, `ww_details.csv` |
-| `tests/make_synthetic_models.py` | builds a tiny base + fine-tuned pair with known edits, for checking the tool |
-| `tests/make_synthetic_lora.py` | builds a rank-4 LoRA adapter on the synthetic base |
+| `ft-inspect <model_dir> [--plot NAME] [--save x.png]` | lists every tensor with its shape, mean and std, prints a slice of real values, plots one layer's histogram |
+| `ft-alpha <model_dir> [--out DIR] [--no-show]` | WeightWatcher alpha for every layer of one model → `ww_alpha.png`, `ww_details.csv` (`ft-compare` reuses it for the base) |
+| `examples/make_synthetic_models.py` | builds a tiny base + fine-tuned pair with known edits, to try the tool without downloads |
+| `examples/make_synthetic_lora.py` | builds a rank-4 LoRA adapter on the synthetic base |
+
+## Development
+
+```bash
+git clone https://github.com/aysegulbumin/finetune-weight-explainer && cd finetune-weight-explainer
+pip install -e ".[test]"
+pytest -q          # plants known edits in a tiny Qwen3 model and checks the report recovers them
+```
 
 ![Qwen3-0.6B alpha](docs/qwen3-0.6b_alpha.png)
 *WeightWatcher alpha for Qwen3-0.6B. `q_proj`/`k_proj` sit low (median ≈ 3.5); `up_proj` sits high (median ≈ 9).*
