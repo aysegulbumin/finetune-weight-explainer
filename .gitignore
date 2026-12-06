@@ -1,0 +1,9 @@
+__pycache__/
+*.safetensors
+*.bin
+*.pt
+comparison_*/
+base/
+finetuned/
+lora_adapter/
+.DS_Store

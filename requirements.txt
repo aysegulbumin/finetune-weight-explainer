@@ -1,0 +1,11 @@
+torch
+safetensors
+transformers
+huggingface_hub
+weightwatcher
+matplotlib
+pandas
+numpy
+tokenizers
+# optional, only for LoRA adapters:
+# peft
